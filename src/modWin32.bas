@@ -27,6 +27,14 @@ Public Const GWL_EXSTYLE As Long = -20
 Public Const GWL_HWNDPARENT As Long = -8
 Public Const GWL_STYLE As Long = -16
 Public Const WS_CAPTION As Long = &HC00000
+Public Const WS_BORDER As Long = &H800000
+Public Const WS_DLGFRAME As Long = &H400000
+Public Const WS_THICKFRAME As Long = &H40000
+Public Const WS_POPUP As Long = &H80000000
+Public Const WS_VISIBLE As Long = &H10000000
+Public Const WS_CLIPCHILDREN As Long = &H2000000
+Public Const WS_CLIPSIBLINGS As Long = &H4000000
+Public Const LWA_ALPHA As Long = &H2
 ' 输入法（IME）控制
 Public Const IME_CMODE_ALPHANUMERIC As Long = &H0
 Public Const IME_CMODE_NATIVE As Long = &H1
@@ -34,6 +42,7 @@ Public Const SWP_FRAMECHANGED As Long = &H20
 Public Const WS_EX_NOACTIVATE As Long = &H8000000
 Public Const WS_EX_TOOLWINDOW As Long = &H80
 Public Const WS_EX_TRANSPARENT As Long = &H20
+Public Const WS_EX_LAYERED As Long = &H80000
 Public Const SW_HIDE As Long = 0
 Public Const SW_SHOWNOACTIVATE As Long = 4
 Public Const HWND_TOPMOST As Long = -1
@@ -60,14 +69,16 @@ Public Const SWP_SHOWWINDOW As Long = &H40
     Public Declare PtrSafe Function GetClientRect Lib "user32" (ByVal hWnd As LongPtr, lpRect As RECTAPI) As Long
     Public Declare PtrSafe Function CreateRoundRectRgn Lib "gdi32" (ByVal x1 As Long, ByVal y1 As Long, ByVal x2 As Long, ByVal y2 As Long, ByVal w As Long, ByVal h As Long) As LongPtr
     Public Declare PtrSafe Function SetWindowRgn Lib "user32" (ByVal hWnd As LongPtr, ByVal hRgn As LongPtr, ByVal bRedraw As Long) As Long
+    Public Declare PtrSafe Function SetLayeredWindowAttributes Lib "user32" (ByVal hWnd As LongPtr, ByVal crKey As Long, ByVal bAlpha As Byte, ByVal dwFlags As Long) As Long
     Public Declare PtrSafe Function GetFocus Lib "user32" () As LongPtr
     Public Declare PtrSafe Function ImmGetContext Lib "imm32" (ByVal hWnd As LongPtr) As LongPtr
     Public Declare PtrSafe Function ImmReleaseContext Lib "imm32" (ByVal hWnd As LongPtr, ByVal hIMC As LongPtr) As Long
     Public Declare PtrSafe Function ImmGetConversionStatus Lib "imm32" (ByVal hIMC As LongPtr, lpfdwConversion As Long, lpfdwSentence As Long) As Long
     Public Declare PtrSafe Function ImmSetConversionStatus Lib "imm32" (ByVal hIMC As LongPtr, ByVal fdwConversion As Long, ByVal fdwSentence As Long) As Long
     #If Win64 Then
-        Public Declare PtrSafe Function GetWindowLongPtr Lib "user32" Alias "GetWindowLongPtrA" (ByVal hWnd As LongPtr, ByVal nIndex As Long) As LongPtr
-        Public Declare PtrSafe Function SetWindowLongPtr Lib "user32" Alias "SetWindowLongPtrA" (ByVal hWnd As LongPtr, ByVal nIndex As Long, ByVal dwNewLong As LongPtr) As LongPtr
+    Public Declare PtrSafe Function GetWindowLongPtr Lib "user32" Alias "GetWindowLongPtrA" (ByVal hWnd As LongPtr, ByVal nIndex As Long) As LongPtr
+    Public Declare PtrSafe Function SetWindowLongPtr Lib "user32" Alias "SetWindowLongPtrA" (ByVal hWnd As LongPtr, ByVal nIndex As Long, ByVal dwNewLong As LongPtr) As LongPtr
+    Public Declare PtrSafe Function SetWindowLongA Lib "user32" (ByVal hWnd As LongPtr, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
     #Else
         Public Declare PtrSafe Function GetWindowLongPtr Lib "user32" Alias "GetWindowLongA" (ByVal hWnd As LongPtr, ByVal nIndex As Long) As LongPtr
         Public Declare PtrSafe Function SetWindowLongPtr Lib "user32" Alias "SetWindowLongA" (ByVal hWnd As LongPtr, ByVal nIndex As Long, ByVal dwNewLong As LongPtr) As LongPtr
@@ -89,6 +100,7 @@ Public Const SWP_SHOWWINDOW As Long = &H40
     Public Declare Function GetClientRect Lib "user32" (ByVal hWnd As Long, lpRect As RECTAPI) As Long
     Public Declare Function CreateRoundRectRgn Lib "gdi32" (ByVal x1 As Long, ByVal y1 As Long, ByVal x2 As Long, ByVal y2 As Long, ByVal w As Long, ByVal h As Long) As Long
     Public Declare Function SetWindowRgn Lib "user32" (ByVal hWnd As Long, ByVal hRgn As Long, ByVal bRedraw As Long) As Long
+    Public Declare Function SetLayeredWindowAttributes Lib "user32" (ByVal hWnd As Long, ByVal crKey As Long, ByVal bAlpha As Byte, ByVal dwFlags As Long) As Long
     Public Declare Function GetFocus Lib "user32" () As Long
     Public Declare Function ImmGetContext Lib "imm32" (ByVal hWnd As Long) As Long
     Public Declare Function ImmReleaseContext Lib "imm32" (ByVal hWnd As Long, ByVal hIMC As Long) As Long
@@ -96,6 +108,7 @@ Public Const SWP_SHOWWINDOW As Long = &H40
     Public Declare Function ImmSetConversionStatus Lib "imm32" (ByVal hIMC As Long, ByVal fdwConversion As Long, ByVal fdwSentence As Long) As Long
     Public Declare Function GetWindowLongPtr Lib "user32" Alias "GetWindowLongA" (ByVal hWnd As Long, ByVal nIndex As Long) As Long
     Public Declare Function SetWindowLongPtr Lib "user32" Alias "SetWindowLongA" (ByVal hWnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
+    Public Declare Function SetWindowLongA Lib "user32" (ByVal hWnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
 #End If
 
 ' 取光标位置（屏幕像素）
@@ -162,7 +175,8 @@ Public Sub SetOverlayStyles(ByVal hWnd As LongPtr)
 #End If
 End Sub
 
-' 去掉标题栏（MSForms 的 BorderStyle 只能在设计期设置，且此处未生效，改由 Win32 处理）
+' 预览窗专用：只清 WS_CAPTION。不要动其它样式位——预览窗要靠这些位收键盘。
+' 历史上这里的 SetWindowPos 没带 SWP_NOACTIVATE，已经补上。
 Public Sub RemoveCaption(ByVal hWnd As LongPtr)
     Dim st As Long
     On Error Resume Next
@@ -174,7 +188,43 @@ Public Sub RemoveCaption(ByVal hWnd As LongPtr)
 #Else
     SetWindowLongPtr hWnd, GWL_STYLE, st
 #End If
+    SetWindowPos hWnd, 0, 0, 0, 0, 0, SWP_NOMOVE Or SWP_NOSIZE Or SWP_NOZORDER Or SWP_NOACTIVATE Or SWP_FRAMECHANGED
+End Sub
+
+' toast 专用：本机 GetWindowLongPtr(GWL_STYLE) 在 toast 上读回 0，读-改-写会把样式清空，
+' 标题栏反而留在屏幕上；所以直接写死一组最小样式。绝不能用在预览窗上。
+Public Sub StripFrameToPopup(ByVal hWnd As LongPtr)
+    Dim st As Long
+    On Error Resume Next
+    If hWnd = 0 Then Exit Sub
+    st = WS_POPUP Or WS_VISIBLE Or WS_CLIPCHILDREN Or WS_CLIPSIBLINGS
+    SetWindowLongA hWnd, GWL_STYLE, st
+    ' 这里不能带 SWP_NOACTIVATE：实测带上之后 MSForms 会把标题栏重新画回来
     SetWindowPos hWnd, 0, 0, 0, 0, 0, SWP_NOMOVE Or SWP_NOSIZE Or SWP_NOZORDER Or SWP_FRAMECHANGED
+End Sub
+
+' 整窗半透明：加 WS_EX_LAYERED 后由 SetLayeredWindowAttributes 控制 alpha（0~255）
+Public Sub MakeLayered(ByVal hWnd As LongPtr)
+    Dim ex As Long
+    On Error Resume Next
+    If hWnd = 0 Then Exit Sub
+    ex = CLng(GetWindowLongPtr(hWnd, GWL_EXSTYLE))
+    If (ex And WS_EX_LAYERED) = 0 Then
+        ex = ex Or WS_EX_LAYERED
+#If VBA7 Then
+        SetWindowLongPtr hWnd, GWL_EXSTYLE, CLngPtr(ex)
+#Else
+        SetWindowLongPtr hWnd, GWL_EXSTYLE, ex
+#End If
+    End If
+End Sub
+
+Public Sub SetWindowAlpha(ByVal hWnd As LongPtr, ByVal alpha As Long)
+    On Error Resume Next
+    If hWnd = 0 Then Exit Sub
+    If alpha < 0 Then alpha = 0
+    If alpha > 255 Then alpha = 255
+    SetLayeredWindowAttributes hWnd, 0, CByte(alpha), LWA_ALPHA
 End Sub
 
 Public Function ScreenW() As Long

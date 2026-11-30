@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File .\dist\install.ps1
 | --- | --- |
 | 鼠标悬停在图片单元格（停留约 0.25 秒） | 弹出一个无边框预览窗，显示原图 |
 | 鼠标移开 | 预览立即消失 |
-| **预览窗显示时按 `S`** | 把**当前正在预览的那张图**直接存进默认保存目录（默认是系统「下载」文件夹），右下角浮出提示条，约 1.5 秒自动消失 |
+| **预览窗显示时按 `S`** | 把**当前正在预览的那张图**直接存进默认保存目录（默认是系统「下载」文件夹），预览下方浮出白色通知卡（文件名 + 倒计时条），约 1.8 秒淡出 |
 | 在图片单元格上右键 | 菜单中出现「下载原图」（可选任意目录，默认文件名 `工作簿名_单元格.jpeg`）、「保存到默认目录」、「设置保存目录…」 |
 | 在任意单元格右键 | 「关闭悬停预览 / 开启悬停预览」，设置会被记住 |
 
@@ -133,10 +133,11 @@ src/                VBA 源码（UTF-8 保存；构建时转 GBK/CRLF 后导入�
   modPreview.bas    预览窗的创建/定位/显示
   modHover.bas      光标轮询与悬停状态机
   modSave.bas       S 键接管、保存到默认目录、默认目录设置
-  modToast.bas      保存成功的浮层提示（1.5 秒自动消失）
+  modToast.bas      保存成功的白色通知卡（自适应宽度 + 淡入上浮 + 倒计时条 + 淡出）
   modMain.bas       生命周期、右键菜单、下载原图、诊断
   clsAppEvents.cls  Application 事件
   frmPreview.code.txt / frmToast.code.txt / ThisWorkbook.code.txt  注入窗体与 ThisWorkbook 的代码
+preview/            视觉方案对比页（toast-options.html）与成品截图（toast-final.png），不参与构建
 build/build.ps1     构建：静态检查 → 转码 → 导入 → 建窗体 → 存为 .xlam → 自检
 dist/               产物与安装/卸载脚本
   ExcelImageView.xlam   构建产物（入库，克隆即可安装）
@@ -162,3 +163,4 @@ powershell -ExecutionPolicy Bypass -File .\build\build.ps1
 - `S` 键的实现：**预览窗自己接管键盘焦点**（`SetForegroundWindow`），由 `frmPreview.UserForm_KeyDown` 直接处理按键，同时用 `ImmSetConversionStatus` 把输入法临时切到英文（否则字母会被 IME 组成候选串），隐藏时还原。
   这条路的代价与收益：悬停出现预览的那一刻 Excel 会短暂失去焦点（标题栏变灰），移开鼠标后自动还给 Excel；换来的是**不依赖 Excel 的 `Application.OnKey`**——实测本机某环境下 `OnKey` 完全不派发（连绑定的 `F8`/`F9` 都不触发），系统级键盘钩子也不可用（`WH_KEYBOARD_LL` 装了不派发、`WH_KEYBOARD` 一按键就把 Excel 崩掉）。
 - 预览窗在**首次悬停时惰性创建**：在 Excel 启动阶段创建无模式窗体会导致 Excel 崩溃。
+- 保存提示是白色通知卡：用 `Label.AutoSize` 量文案决定宽度，分层窗口整窗 alpha 做淡入淡出，22ms 定时器推进倒计时条。几个不直观的约束（去标题栏时机、焦点归还、圆角无效）记在 `AGENTS.md` 硬约束 18、19。

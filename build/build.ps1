@@ -139,28 +139,65 @@ try {
     $form.CodeModule.AddFromString($formCode)
     Write-Output '  form frmPreview ready'
 
-    # 保存成功的 toast：深色无边框小条，两个标签（标题 + 文件名）
+    # 保存成功的 toast：白色圆角卡 + 浅绿图标方块 + 两行文案 + 底部倒计时线
+    # 动效由 modToast 用分层窗口 alpha 做，这里只负责静态外观
     $toast = $vb.VBComponents.Add(3)
     $toast.Name = 'frmToast'
     $tz = $toast.Designer
     $tz.Caption = ''
-    $tz.BackColor = 2105376          # &H202020
+    $tz.BackColor = 16777215         # &HFFFFFF
     $tz.KeepScrollBarsVisible = 0
+    # Designer 没有 Width/Height 属性，实际尺寸由 modToast 每次显示时按文案宽度设置
+    # BorderStyle 必须是 0（None）。设成 1（Single）会让 MSForms 画回系统标题栏，
+    # 标题栏一回来客户区被压缩，第二行文案和进度线都会被裁掉。
     try { $tz.BorderStyle = 0 } catch { Write-Output ('  toast BorderStyle 设置失败: ' + $_.Exception.Message) }
+    try { $tz.SpecialEffect = 0 } catch { }
+
+    $tile = $tz.Controls.Add('Forms.Label.1', 'lblTile', $true)
+    if (-not $tile) { throw '无法创建 toast 图标底块' }
+    $tile.Left = 12; $tile.Top = 16; $tile.Width = 24; $tile.Height = 24
+    $tile.BackColor = 15661287        # #E7F8EE
+    $tile.BorderStyle = 0
+    $tile.Caption = ''
+
+    $chk = $tz.Controls.Add('Forms.Label.1', 'lblCheck', $true)
+    if (-not $chk) { throw '无法创建 toast 图标控件' }
+    $chk.Left = 12; $chk.Top = 21; $chk.Width = 24; $chk.Height = 14
+    $chk.BackStyle = 0                # 透明，透出浅绿底块
+    $chk.BorderStyle = 0
+    $chk.ForeColor = 5941535          # #1FA95A
+    $chk.Caption = ''
+
     $lbl1 = $tz.Controls.Add('Forms.Label.1', 'lblTitle', $true)
     if (-not $lbl1) { throw '无法创建 toast 标题控件' }
-    $lbl1.Left = 13; $lbl1.Top = 8; $lbl1.Width = 250; $lbl1.Height = 16
-    $lbl1.BackColor = 2105376
-    $lbl1.ForeColor = 16777215       # 白
+    $lbl1.Left = 45; $lbl1.Top = 13; $lbl1.Width = 155; $lbl1.Height = 14
+    $lbl1.BackStyle = 0
+    $lbl1.ForeColor = 1972503         # #17191E
     $lbl1.BorderStyle = 0
     $lbl1.Caption = ''
+
     $lbl2 = $tz.Controls.Add('Forms.Label.1', 'lblDetail', $true)
     if (-not $lbl2) { throw '无法创建 toast 明细控件' }
-    $lbl2.Left = 13; $lbl2.Top = 27; $lbl2.Width = 250; $lbl2.Height = 15
-    $lbl2.BackColor = 2105376
-    $lbl2.ForeColor = 13158600       # &HC8C8C8
+    $lbl2.Left = 45; $lbl2.Top = 29; $lbl2.Width = 155; $lbl2.Height = 12
+    $lbl2.BackStyle = 0
+    $lbl2.ForeColor = 8221550         # #6E737D
     $lbl2.BorderStyle = 0
     $lbl2.Caption = ''
+
+    $trk = $tz.Controls.Add('Forms.Label.1', 'lblTrack', $true)
+    if (-not $trk) { throw '无法创建 toast 进度条底槽' }
+    $trk.Left = 12; $trk.Top = 51; $trk.Width = 191; $trk.Height = 1.5
+    $trk.BackColor = 16052719         # #EFF1F4
+    $trk.BorderStyle = 0
+    $trk.Caption = ''
+
+    $fil = $tz.Controls.Add('Forms.Label.1', 'lblFill', $true)
+    if (-not $fil) { throw '无法创建 toast 进度条' }
+    $fil.Left = 12; $fil.Top = 51; $fil.Width = 191; $fil.Height = 1.5
+    $fil.BackColor = 8179761          # #31D07C
+    $fil.BorderStyle = 0
+    $fil.Caption = ''
+
     $toast.CodeModule.AddFromString($toastCode)
     Write-Output '  form frmToast ready'
 

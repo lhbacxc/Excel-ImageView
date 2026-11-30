@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>保存提示 toast · 方案预览</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+:root{
+  --font:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,"PingFang SC",sans-serif;
+  --page:#0A0B0D;--line:#23262D;--tx:#E9EBEF;--dim:#8B919A;--dim2:#5B6170;
+  --green:#31D07C;--green-d:#1FA95A;--soft:rgba(49,208,124,.13);
+  --s:1.35;
+}
+body{
+  background:var(--page);color:var(--tx);font-family:var(--font);
+  padding:46px 26px 130px;line-height:1.5;
+  background-image:radial-gradient(920px 420px at 50% -160px,rgba(49,208,124,.10),transparent 72%);
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:940px;margin:0 auto}
+
+/* ---------- 页头 ---------- */
+.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--green);opacity:.85;margin-bottom:14px}
+h1{font-size:27px;line-height:1.3;margin:0 0 10px;letter-spacing:-.2px;font-weight:600}
+.sub{margin:0;color:var(--dim);font-size:13.5px;max-width:640px}
+.sub b{color:#C9CDD4;font-weight:600}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.seg{display:flex;background:#121418;border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px}
+.seg button{
+  appearance:none;border:0;background:transparent;color:var(--dim);font-family:inherit;
+  font-size:12.5px;padding:6px 13px;border-radius:6px;cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.seg button:hover{color:var(--tx)}
+.seg button.on{background:#22262E;color:#fff}
+.btn{
+  appearance:none;border:1px solid rgba(49,208,124,.32);background:rgba(49,208,124,.10);
+  color:#7BE7AC;font-family:inherit;font-size:12.5px;padding:7px 15px;border-radius:9px;cursor:pointer;transition:.16s;
+}
+.btn:hover{background:rgba(49,208,124,.18);color:#A5F2C8}
+
+/* ---------- 卡片 ---------- */
+.card{
+  margin-top:16px;border:1px solid var(--line);border-radius:15px;overflow:hidden;
+  background:linear-gradient(180deg,#15171C 0%,#111318 100%);
+  transition:border-color .22s,box-shadow .22s;
+}
+.card:hover{border-color:#2E343E}
+.card.sel{
+  border-color:rgba(49,208,124,.5);
+  box-shadow:0 0 0 1px rgba(49,208,124,.22),0 18px 40px -28px rgba(49,208,124,.55);
+}
+.hd{display:flex;align-items:center;gap:12px;padding:15px 18px}
+.idx{
+  width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:7px;
+  background:#1D2128;border:1px solid #2A3038;color:#9AA1AC;
+  font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.card.sel .idx{background:rgba(49,208,124,.16);border-color:rgba(49,208,124,.4);color:#7BE7AC}
+.hd h2{font-size:14.5px;font-weight:600;margin:0;letter-spacing:.1px}
+.hd .desc{color:var(--dim);font-size:12px;margin-left:2px}
+.tags{margin-left:auto;display:flex;gap:6px;align-items:center;flex:none}
+.tag{
+  font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #2A3038;
+  color:#8B919A;background:#161A21;white-space:nowrap;
+}
+.tag.rec{border-color:rgba(49,208,124,.38);background:rgba(49,208,124,.12);color:#7BE7AC}
+.tag.cost-low{border-color:rgba(120,180,255,.28);background:rgba(120,180,255,.08);color:#9CC3F5}
+.tag.cost-mid{border-color:rgba(255,196,120,.26);background:rgba(255,196,120,.07);color:#E9C489}
+.tag.cost-high{border-color:rgba(255,140,140,.26);background:rgba(255,140,140,.07);color:#EFA3A3}
+
+/* ---------- 舞台 ---------- */
+.stage{
+  position:relative;height:172px;display:grid;place-items:center;overflow:hidden;cursor:pointer;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  background-color:#fff;
+  background-image:linear-gradient(#ECECEC 1px,transparent 1px),linear-gradient(90deg,#ECECEC 1px,transparent 1px);
+  background-size:58px 23px;background-position:-1px -1px;
+}
+body.dark .stage{
+  background-color:#1D1E21;
+  background-image:linear-gradient(#26282C 1px,transparent 1px),linear-gradient(90deg,#26282C 1px,transparent 1px);
+}
+.stage::after{
+  content:"点击重播";position:absolute;right:10px;bottom:9px;font-size:10.5px;letter-spacing:.06em;
+  color:#9B9B9B;background:rgba(255,255,255,.72);padding:2px 7px;border-radius:5px;
+  opacity:0;transition:opacity .22s;
+}
+body.dark .stage::after{color:#8B919A;background:rgba(0,0,0,.45)}
+.stage:hover::after{opacity:1}
+.now .stage{cursor:default}
+.now .stage::after{display:none}
+.tw{transform:scale(var(--s));transform-origin:center center;will-change:transform}
+
+/* ---------- 现状还原 ---------- */
+.tNow{
+  width:368px;background:#F0F0F0;border:1px solid #8A8A8A;
+  box-shadow:inset 1px 1px 0 #FFF,inset -1px -1px 0 #A8A8A8,3px 3px 7px -4px rgba(0,0,0,.4);
+}
+.tNow .bar{
+  height:21px;display:flex;align-items:center;justify-content:flex-end;padding:0 3px;
+  background:linear-gradient(180deg,#F4F9FD,#B4CFE9 55%,#9EBDDD);border-bottom:1px solid #8FAFCE;
+}
+.tNow .x{
+  width:18px;height:16px;display:grid;place-items:center;border:1px solid #7E9CB8;
+  background:linear-gradient(#FDFDFD,#DAE6F1);border-radius:2px;
+}
+.tNow .body{background:#1E1E1E;color:#fff;font-weight:700;font-size:16px;padding:11px 14px;white-space:nowrap}
+
+/* ---------- toast 公共 ---------- */
+.t{
+  position:relative;display:flex;align-items:center;font-family:var(--font);color:#F5F6F8;
+  user-select:none;white-space:nowrap;overflow:hidden;
+}
+.t .tt{display:block;font-size:13.5px;font-weight:600;letter-spacing:.1px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.t .td{display:block;font-size:11.5px;margin-top:2px;color:#8B9099;letter-spacing:.1px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.t .tx{min-width:0;overflow:hidden}
+
+/* 动画由脚本用 Web Animations 驱动；此处只保留静态外观 */
+
+/* A 墨黑胶囊 */
+.tA{width:auto;min-width:280px;height:64px;border-radius:32px;background:#131418;padding:0 20px 0 14px;gap:11px}
+.tA .ic{
+  width:24px;height:24px;flex:none;border-radius:50%;background:rgba(49,208,124,.16);
+  display:grid;place-items:center;
+}
+.tA .prog{
+  position:absolute;left:16px;right:16px;bottom:6px;height:2px;border-radius:2px;
+  background:rgba(255,255,255,.07);opacity:0;
+}
+.tA .prog i{
+  display:block;height:100%;width:100%;border-radius:2px;transform-origin:left;
+  background:linear-gradient(90deg,#31D07C,#63E4A0);
+}
+.tA.live .prog{opacity:1}
+
+/* B 白色通知卡 */
+.tB{
+  width:auto;min-width:316px;height:74px;border-radius:12px;background:#fff;border:1px solid #DFE2E8;
+  padding:0 20px 0 16px;gap:12px;
+}
+.tB .tile{
+  width:32px;height:32px;flex:none;border-radius:9px;background:#E7F8EE;display:grid;place-items:center;
+}
+.tB .tt{color:#17191E}
+.tB .td{color:#6E737D}
+
+/* C 单行极简条 */
+.tC{
+  width:auto;min-width:300px;height:48px;border-radius:9px;background:#1B1D21;
+  padding:0 16px 0 19px;gap:7px;font-size:12.5px;color:#E9EBEF;
+}
+.tC::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--green)}
+.tC .fn{color:#878C95}
+.tC .dot{color:#5C636D}
+.tC .ok{margin-left:8px;display:flex;align-items:center;opacity:.92}
+
+/* D 缩略图卡 */
+.tD{
+  width:auto;min-width:292px;height:76px;border-radius:12px;background:#17181C;
+  border:1px solid rgba(255,255,255,.07);padding:0 18px 0 9px;gap:13px;
+}
+.tD .th{
+  width:44px;height:56px;flex:none;border-radius:6px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(255,255,255,.10);
+}
+.tD .th svg{display:block}
+.tD .tt{font-size:13px}
+.tD .ok{margin-left:auto;display:flex;align-items:center;opacity:.9}
+
+/* E 居中确认条 */
+.tE{
+  width:auto;min-width:300px;height:62px;border-radius:10px;background:#101114;
+  flex-direction:column;justify-content:center;gap:4px;text-align:center;padding:0 30px;
+}
+.tE .rule{width:26px;height:2px;border-radius:1px;background:var(--green);margin-bottom:2px}
+.tE .tt{font-size:13px}
+.tE .td{margin-top:0;font-size:11px;color:#83888F}
+
+/* ---------- 说明 ---------- */
+.rows{
+  padding:13px 18px 15px;display:flex;flex-direction:column;gap:7px;
+  border-top:1px solid rgba(255,255,255,.04);
+}
+.row{display:flex;gap:10px;font-size:12.5px;line-height:1.65}
+.row .k{flex:none;width:40px;color:#5F6570;font-size:11.5px;padding-top:1px;letter-spacing:.04em}
+.row .v{color:#9BA1AB}
+.row .v b{color:#D6DAE0;font-weight:600}
+.row.warn .v{color:#C7A96C}
+.row.warn .v b{color:#E4CB93}
+
+/* ---------- 底部选择条 ---------- */
+.pickbar{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,150%);z-index:9;
+  display:flex;align-items:center;gap:14px;padding:11px 16px;border-radius:12px;
+  background:rgba(22,26,33,.94);border:1px solid rgba(49,208,124,.35);
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.9);
+  transition:transform .32s cubic-bezier(.2,.9,.3,1);font-size:12.5px;color:#9BA1AB;
+}
+.pickbar.on{transform:translate(-50%,0)}
+.pickbar b{color:#8DEBB8;font-weight:600}
+.pickbar .ph{border-left:1px solid #2A3038;padding-left:14px;color:#6F7581}
+
+.foot{margin-top:36px;border-top:1px solid var(--line);padding-top:22px}
+.foot h3{font-size:13.5px;margin:0 0 12px;color:#C9CDD4;font-weight:600;letter-spacing:.02em}
+.foot ol{margin:0;padding-left:19px;color:#8B919A;font-size:12.5px;line-height:1.9}
+.foot ol b{color:#D6DAE0;font-weight:600}
+.foot p{margin:14px 0 0;color:#6F7581;font-size:11.5px}
+
+@media (max-width:780px){
+  :root{--s:1}
+  body{padding:34px 14px 120px}
+  h1{font-size:22px}
+  .stage{height:150px}
+  .hd{flex-wrap:wrap;gap:8px}
+  .tags{margin-left:0;width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .stage::after{content:"点击重播"}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">保存成功提示 · 方案预览</div>
+  <h1>五种 toast，挑一个方向</h1>
+  <p class="sub">都按真实尺寸画在 Excel 表格底色上。<b>点卡片</b>可重播出现到消失，右上可切 1:1 看清晰度、切深色界面看对比。</p>
+
+  <div class="ctrls">
+    <div class="seg" id="scaleSeg">
+      <button data-s="1.35" class="on">放大 135%</button>
+      <button data-s="1">实际 1:1</button>
+    </div>
+    <div class="seg" id="bgSeg">
+      <button data-bg="light" class="on">浅色表格</button>
+      <button data-bg="dark">深色界面</button>
+    </div>
+    <button class="btn" id="replayAll">全部重播</button>
+  </div>
+
+  <div class="card now">
+    <div class="hd">
+      <div class="idx">0</div>
+      <h2>现状</h2><span class="desc">按截图还原</span>
+      <div class="tags"><span class="tag">待改进</span></div>
+    </div>
+    <div class="stage" style="height:150px">
+      <div class="tw">
+        <div class="tNow">
+          <div class="bar">
+            <span class="x">
+              <svg width="7" height="7" viewBox="0 0 7 7" aria-hidden="true">
+                <path d="M1 1 6 6M6 1 1 6" stroke="#33475C" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </div>
+          <div class="body">已保存到 Downloads</div>
+        </div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row warn">
+        <div class="k">致命</div>
+        <div class="v"><b>系统标题栏还挂着</b>（截图顶部那条浅蓝 + X），叠加 3D 凸起边框，观感从「提示条」变成了「一个窗口」；而它是鼠标穿透的，那个 X 根本点不到。</div>
+      </div>
+      <div class="row warn">
+        <div class="k">其次</div>
+        <div class="v">纯黑底 + 16px 粗体单行，没有层次；两行文案挤在 50pt 高里，标题和文件名几乎一样重。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-opt="A" data-name="A · 墨黑胶囊">
+    <div class="hd">
+      <div class="idx">A</div>
+      <h2>墨黑胶囊</h2><span class="desc">图标 + 倒计时细线</span>
+      <div class="tags"><span class="tag rec">推荐</span><span class="tag cost-mid">成本 中</span></div>
+    </div>
+    <div class="stage">
+      <div class="tw">
+        <div class="t tA">
+          <span class="ic">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2.2 6.35 4.75 8.9 9.9 3.3" stroke="#3ADE86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="tx">
+            <span class="tt">已保存到 Downloads</span>
+            <span class="td">莫奈·印象·日出.jpg</span>
+          </span>
+          <span class="prog"><i></i></span>
+        </div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div class="k">观感</div>
+        <div class="v">最像成熟桌面应用：胶囊外轮廓 + 绿勾，底部一条 2px 细线把「还剩多久」画出来，消失前有预期。</div>
+      </div>
+      <div class="row">
+        <div class="k">实现</div>
+        <div class="v">现有窗体把圆角半径改成 <b>高/2</b>；加一个 24×24 图标 Label + 一条进度 Label（宽度按 110ms 节拍递减）；<b>SetLayeredWindowAttributes</b> 补 120ms 淡入。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-opt="B" data-name="B · 白色通知卡">
+    <div class="hd">
+      <div class="idx">B</div>
+      <h2>白色通知卡</h2><span class="desc">贴系统通知的观感</span>
+      <div class="tags"><span class="tag cost-mid">成本 中</span></div>
+    </div>
+    <div class="stage">
+      <div class="tw">
+        <div class="t tB">
+          <span class="tile">
+            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2.2 6.35 4.75 8.9 9.9 3.3" stroke="#1FA95A" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="tx">
+            <span class="tt">已保存到 Downloads</span>
+            <span class="td">莫奈·印象·日出.jpg</span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div class="k">观感</div>
+        <div class="v">浅色表格上最不打扰的一种，和 Windows 通知同语言；白底黑字在高分屏上更锐利。</div>
+      </div>
+      <div class="row">
+        <div class="k">实现</div>
+        <div class="v">白卡在白色表格上<b>必须靠 1px 描边撑住</b>：窗体底色设成描边灰、内嵌一块白色面板缩进 1px 即可（VBA 画不了真描边，但这样效果等价）。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-opt="C" data-name="C · 单行极简条">
+    <div class="hd">
+      <div class="idx">C</div>
+      <h2>单行极简条</h2><span class="desc">绿色左条，几乎不存在</span>
+      <div class="tags"><span class="tag cost-low">成本 低</span></div>
+    </div>
+    <div class="stage" style="height:140px">
+      <div class="tw">
+        <div class="t tC">
+          <span>已保存到 Downloads</span>
+          <span class="dot">·</span>
+          <span class="fn">莫奈·印象·日出.jpg</span>
+          <span class="ok">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2.2 6.35 4.75 8.9 9.9 3.3" stroke="#31D07C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div class="k">观感</div>
+        <div class="v">一行字 + 3px 绿条，高度压到 36pt。不挡图片、不打断视觉，适合「保存很频繁」的使用节奏。</div>
+      </div>
+      <div class="row">
+        <div class="k">实现</div>
+        <div class="v">改动最小：一个 Label 拼文案（中间用「·」分隔）+ 一条 3px 的 Label 当色条，连图标都不用。现有代码删掉一行就够。</div>
+      </div>
+    </div>
+  </div>
+  <div class="card" data-opt="D" data-name="D · 缩略图卡">
+    <div class="hd">
+      <div class="idx">D</div>
+      <h2>缩略图卡</h2><span class="desc">一眼确认存的是哪张</span>
+      <div class="tags"><span class="tag cost-high">成本 中高</span></div>
+    </div>
+    <div class="stage">
+      <div class="tw">
+        <div class="t tD">
+          <span class="th">
+            <svg width="44" height="56" viewBox="0 0 44 56" aria-hidden="true">
+              <defs>
+                <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#9CC8EE"/><stop offset=".52" stop-color="#C3DCF2"/>
+                  <stop offset=".53" stop-color="#6AA4D6"/><stop offset="1" stop-color="#3D77AF"/>
+                </linearGradient>
+              </defs>
+              <rect width="44" height="56" fill="url(#sk)"/>
+              <g fill="#fff" opacity=".75">
+                <ellipse cx="8" cy="9" rx="5" ry="2.4"/><ellipse cx="12" cy="7" rx="4" ry="2"/>
+                <ellipse cx="31" cy="14" rx="6" ry="2.6"/><ellipse cx="35" cy="11.5" rx="3.4" ry="1.8"/>
+                <ellipse cx="20" cy="20" rx="4.4" ry="2"/>
+              </g>
+              <rect x="0" y="26" width="14" height="4" fill="#5E8F4E" opacity=".9"/>
+              <rect x="10" y="23" width="4" height="7" fill="#4B7A43" opacity=".85"/>
+              <rect x="18" y="20" width="1.2" height="10" fill="#3C4752"/>
+              <path d="M16 27h5.2l-2.6-5.4z" fill="#F4F2E8" opacity=".92"/>
+              <rect x="30" y="21" width="1" height="7" fill="#3C4752" opacity=".8"/>
+              <ellipse cx="26" cy="33" rx="3.6" ry="2.2" fill="#D4692F" opacity=".95"/>
+              <path d="M0 34h44v3.4H0z" fill="#6FA9D9" opacity=".5"/>
+              <g fill="#3E7BB3" opacity=".5">
+                <rect x="2" y="39" width="12" height="1.4" rx=".7"/><rect x="18" y="41" width="9" height="1.2" rx=".6"/>
+                <rect x="28" y="45" width="13" height="1.4" rx=".7"/><rect x="6" y="48" width="10" height="1.2" rx=".6"/>
+                <rect x="24" y="51" width="14" height="1.3" rx=".65"/>
+              </g>
+              <g fill="#D8E6F2" opacity=".42">
+                <rect x="4" y="37" width="8" height="1.1" rx=".55"/><rect x="22" y="38" width="6" height="1" rx=".5"/>
+                <rect x="34" y="49" width="7" height="1" rx=".5"/>
+              </g>
+            </svg>
+          </span>
+          <span class="tx">
+            <span class="tt">已保存到 Downloads</span>
+            <span class="td">莫奈·印象·日出.jpg</span>
+          </span>
+          <span class="ok">
+            <svg width="13" height="13" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2.2 6.35 4.75 8.9 9.9 3.3" stroke="#31D07C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div class="k">观感</div>
+        <div class="v">信息最全：左边 44×56 缩略图，右边文件名。图多、名字又长得像的时候，这一眼就省了去文件夹核对。</div>
+      </div>
+      <div class="row">
+        <div class="k">实现</div>
+        <div class="v">Image 控件 + <b>LoadPicture(已保存的路径)</b>；要处理加载失败的回退（隐藏缩略图、退回 A/C 样式）。每次多一次读盘，大图约 10~30ms，建议首次加载失败就永久降级。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-opt="E" data-name="E · 居中确认条">
+    <div class="hd">
+      <div class="idx">E</div>
+      <h2>居中确认条</h2><span class="desc">对称、安静</span>
+      <div class="tags"><span class="tag cost-low">成本 低</span></div>
+    </div>
+    <div class="stage" style="height:140px">
+      <div class="tw">
+        <div class="t tE">
+          <span class="rule"></span>
+          <span class="tt">已保存到 Downloads</span>
+          <span class="td">莫奈·印象·日出.jpg</span>
+        </div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div class="k">观感</div>
+        <div class="v">保留你现在的「窄条」气质，但用居中 + 一条短绿线把重心收回来，读起来像「确认」而不是「通知」。</div>
+      </div>
+      <div class="row">
+        <div class="k">实现</div>
+        <div class="v">两个 Label 居中 + 一条 26×2 的绿线，不引入图标，也不用改现有布局逻辑，几乎零风险。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <h3>不管选哪个，这几处建议一起改</h3>
+    <ol>
+      <li><b>标题栏和边框要真正去掉。</b>现在 RemoveCaption 只清了 WS_CAPTION，遇到残留就直接把样式改成 <b>WS_POPUP</b>，彻底没有边框、没有 X。这一项对观感的提升大于任何配色。</li>
+      <li><b>时长 1500ms 太短。</b>「已保存到 Downloads」+ 文件名两行读完约 1.8s，建议 1900ms；或者把标题压成「已保存 · Downloads」，一行就够，1.4s 也不慌。</li>
+      <li><b>加淡入淡出。</b>用 SetLayeredWindowAttributes 按现有 110ms 节拍改 alpha（进 2 帧、出 3 帧），硬切变软化，成本极低，是「廉价感」和「精致感」的分界线。</li>
+      <li><b>字号提一档。</b>10pt / 8.5pt 在 125%、150% 缩放下会发虚，建议 10.5 / 9，并把明细的灰色提亮到 #9A9FA8。</li>
+      <li><b>位置别贴图片正下方。</b>图长的时候会被压住底部；建议对齐图片右下角、留 12px，或者固定在鼠标右下方 24px 处。</li>
+      <li><b>宽度别写死。</b>这里几条都是按文案自适应宽的（看起来最自然）。落地时用 Label 的 TextWidth 量一遍再 SetWindowPos；沿用现在固定的 276pt 也行，但右侧会空一大截。</li>
+    </ol>
+    <p>五个方案都只用现有 VBA 窗体能力（圆角区域、控件、GDI 画线、分层窗口），不需要 C#/COM。真阴影和毛玻璃做不了，所以这里也没画，落地不会「图文不符」。</p>
+  </div>
+</div>
+
+<div class="pickbar" id="pickbar">
+  <span>已选 <b id="pickName">—</b></span>
+  <span class="ph">把编号告诉我，我就按它改代码</span>
+</div>
+
+<script>
+(function(){
+  var doc = document, root = doc.documentElement;
+  var cards = [].slice.call(doc.querySelectorAll('.card[data-opt]'));
+  var bar = doc.getElementById('pickbar');
+  var pickName = doc.getElementById('pickName');
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var staticMode = /[?&]static/.test(location.search);   /* ?static=1 只看静态外观 */
+
+  var EASE = 'cubic-bezier(.2,.9,.3,1)';
+
+  function play(card){
+    var t = card.querySelector('.t');
+    if(!t) return;
+    var prog = card.querySelector('.prog i');
+    var my = card._seq = (card._seq || 0) + 1;
+    clearTimeout(card._t1);
+    clearTimeout(card._t2);
+
+    var from = card.getAttribute('data-opt') === 'C'
+      ? 'translateX(-12px)'
+      : 'translateY(10px) scale(.975)';
+
+    /* 复位到起点（关掉过渡，让起点瞬间生效） */
+    t.style.transition = 'none';
+    t.style.opacity = '0';
+    t.style.transform = from;
+    t.classList.remove('live');
+    if(prog){ prog.style.transition = 'none'; prog.style.transform = 'scaleX(1)'; }
+
+    if(staticMode || reduce){
+      t.style.opacity = '1';
+      t.style.transform = 'none';
+      return;
+    }
+
+    void t.offsetWidth;    /* 强制重排，起点才会成为过渡的起点 */
+
+    /* 入场 */
+    t.style.transition = 'opacity .19s ' + EASE + ', transform .19s ' + EASE;
+    t.style.opacity = '1';
+    t.style.transform = 'none';
+
+    if(prog){
+      t.classList.add('live');
+      void prog.offsetWidth;
+      prog.style.transition = 'transform 1.5s linear';
+      prog.style.transform = 'scaleX(0)';
+    }
+
+    /* 出场 */
+    card._t1 = setTimeout(function(){
+      if(card._seq !== my) return;
+      t.classList.remove('live');
+      t.style.transition = 'opacity .24s ease-in, transform .24s ease-in';
+      t.style.opacity = '0';
+      t.style.transform = 'translateY(-6px)';
+    }, 1900);
+
+    /* 淡回静态预览，让页面停在一个可看的状态 */
+    card._t2 = setTimeout(function(){
+      if(card._seq !== my) return;
+      t.style.transition = 'opacity .22s ease-out, transform .22s ease-out';
+      t.style.opacity = '1';
+      t.style.transform = 'none';
+    }, 2170);
+  }
+
+  cards.forEach(function(card){
+    card.addEventListener('click', function(){
+      cards.forEach(function(o){ o.classList.remove('sel'); });
+      card.classList.add('sel');
+      pickName.textContent = card.getAttribute('data-name');
+      bar.classList.add('on');
+      play(card);
+    });
+  });
+
+  doc.getElementById('scaleSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    [].forEach.call(this.children, function(x){ x.classList.toggle('on', x === b); });
+    root.style.setProperty('--s', b.getAttribute('data-s'));
+  });
+
+  doc.getElementById('bgSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    [].forEach.call(this.children, function(x){ x.classList.toggle('on', x === b); });
+    doc.body.classList.toggle('dark', b.getAttribute('data-bg') === 'dark');
+  });
+
+  doc.getElementById('replayAll').addEventListener('click', function(){
+    cards.forEach(function(c, i){ setTimeout(function(){ play(c); }, i * 170); });
+  });
+
+  window.addEventListener('load', function(){
+    cards.forEach(function(c, i){ setTimeout(function(){ play(c); }, 420 + i * 170); });
+  });
+})();
+</script>
+</body>
+</html>

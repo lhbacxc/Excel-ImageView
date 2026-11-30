@@ -1,31 +1,139 @@
 Option Explicit
 
+Private mTrackW As Single
+
 Private Sub UserForm_Initialize()
     On Error Resume Next
-    ' 外观（无边框、深色底、位置尺寸）在设计期由 build.ps1 设置；
+    ' 外观（无边框、白色卡、尺寸）在设计期由 build.ps1 设置；
     ' 字体在这里设（PowerShell 晚绑定拿不到控件 Font 对象）
+    ' 运行期再设一次描边色：设计期的 BorderStyle 保存到 .xlam 后可能被还原成 Single，
+    ' 那时至少让那圈线是浅灰而不是纯黑（正好就是 B 方案要的 1px 描边）
+    Me.BorderColor = &HE8E2DF         ' #DFE2E8（OLE_COLOR 是 BGR）
+    ' 运行期必须是 0：设成 1 会把系统标题栏和 X 一起画回来。
+    ' 1px 浅灰描边由 BorderColor 提供。
     Me.BorderStyle = 0
+    Me.BackColor = &HFFFFFF
+    With Me.lblTile
+        .BackColor = &HEEF8E7          ' #E7F8EE（OLE_COLOR 是 BGR）
+        .BorderStyle = 0
+        .Caption = ""
+    End With
+    With Me.lblCheck
+        .BackStyle = 0                 ' 透明：透出下面的浅绿方块
+        .BorderStyle = 0
+        .Font.Name = "Segoe MDL2 Assets"
+        .Font.Size = 11
+        .ForeColor = &H5AA91F          ' #1FA95A
+        .TextAlign = 2                 ' 居中
+        .WordWrap = False
+        .Caption = ChrW(&HE73E)        ' CheckMark
+    End With
     With Me.lblTitle
+        .BackStyle = 0
+        .BorderStyle = 0
         .Font.Name = "Microsoft YaHei UI"
         .Font.Size = 10
         .Font.Bold = True
-        .ForeColor = &HFFFFFF
-        .BackColor = &H202020
+        .ForeColor = &H1E1917          ' #17191E
+        .WordWrap = False
         .Caption = ""
     End With
     With Me.lblDetail
+        .BackStyle = 0
+        .BorderStyle = 0
         .Font.Name = "Microsoft YaHei UI"
         .Font.Size = 8.5
         .Font.Bold = False
-        .ForeColor = &HC8C8C8
-        .BackColor = &H202020
+        .ForeColor = &H7D736E          ' #6E737D
+        .WordWrap = False
+        .Caption = ""
+    End With
+    With Me.lblTrack
+        .BackColor = &HF4F1EF          ' #EFF1F4
+        .BorderStyle = 0
+        .Caption = ""
+    End With
+    With Me.lblFill
+        .BackColor = &H7CD031          ' #31D07C
+        .BorderStyle = 0
         .Caption = ""
     End With
 End Sub
 
-' 两行文案：主标题（已保存到 xxx）+ 明细（文件名）
-Public Sub ApplyText(ByVal title As String, ByVal detail As String)
+' 量出两行文案里更宽的那条（单位 pt）；AutoSize 是 MSForms 里唯一不用 GDI 的测宽办法
+Public Function TextW(ByVal title As String, ByVal detail As String) As Single
+    Dim w1 As Single, w2 As Single
     On Error Resume Next
-    Me.lblTitle.Caption = title
-    Me.lblDetail.Caption = detail
+    With Me.lblTitle
+        .Caption = title
+        .AutoSize = True
+        w1 = .Width
+        .AutoSize = False
+    End With
+    With Me.lblDetail
+        .Caption = detail
+        .AutoSize = True
+        w2 = .Width
+        .AutoSize = False
+    End With
+    If w2 > w1 Then TextW = w2 Else TextW = w1
+End Function
+
+' 按卡片宽度摆好所有控件（坐标都是 pt，与窗体自身的 pt→px 比例一致）
+Public Sub Layout(ByVal title As String, ByVal detail As String, ByVal cardW As Single)
+    Dim tw As Single
+    On Error Resume Next
+    tw = cardW - 45 - 15
+    If tw < 10 Then tw = 10
+
+    With Me.lblTile
+        .Left = 12
+        .Top = 16
+        .Width = 24
+        .Height = 24
+    End With
+    With Me.lblCheck
+        .Left = 12
+        .Top = 21
+        .Width = 24
+        .Height = 14
+    End With
+    With Me.lblTitle
+        .Caption = title
+        .Left = 45
+        .Top = 13
+        .Width = tw
+        .Height = 14
+    End With
+    With Me.lblDetail
+        .Caption = detail
+        .Left = 45
+        .Top = 29
+        .Width = tw
+        .Height = 12
+    End With
+    Me.lblTrack.Left = 12
+    Me.lblTrack.Top = 51
+    Me.lblTrack.Width = cardW - 24
+    Me.lblTrack.Height = 1.5
+    Me.lblFill.Left = 12
+    Me.lblFill.Top = 51
+    Me.lblFill.Width = cardW - 24
+    Me.lblFill.Height = 1.5
+    mTrackW = cardW - 24
+End Sub
+
+' 倒计时线：remain 1=满格，0=走完
+Public Sub SetProgress(ByVal remain As Single)
+    Dim w As Single
+    On Error Resume Next
+    If remain > 1 Then remain = 1
+    If remain < 0 Then remain = 0
+    w = mTrackW * remain
+    If w < 0.8 Then
+        Me.lblFill.Visible = False
+    Else
+        Me.lblFill.Visible = True
+        Me.lblFill.Width = w
+    End If
 End Sub

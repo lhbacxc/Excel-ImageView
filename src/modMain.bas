@@ -272,6 +272,11 @@ Public Function DebugSaveInfo() As String
                     "; toast=[" & ToastWindowInfo() & "]"
 End Function
 
+' 诊断：直接弹一条保存提示（截图/联调用，不写文件）
+Public Sub DebugToast(ByVal title As String, ByVal detail As String)
+    ToastShow title, detail
+End Sub
+
 ' 诊断：右键菜单项状态
 Public Function DebugMenu() As String
     Dim s As String, c As Object

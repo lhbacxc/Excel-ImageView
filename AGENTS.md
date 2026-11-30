@@ -4,7 +4,7 @@
 
 ## 项目是什么
 
-Excel 加载项（VBA `.xlam`），实现「单元格内图片悬停放大预览」与「右键下载原图」。交付物在 `./dist`，源码在 `./src`，构建脚本 `./build/build.ps1`。
+Excel 加载项（VBA `.xlam`），实现「单元格内图片悬停放大预览」与「右键下载原图」。交付物在 `./dist`，源码在 `./src`，构建脚本 `./build/build.ps1`；`./preview` 只放视觉方案与截图，不参与构建。
 
 ## 硬约束（踩过的坑）
 
@@ -25,7 +25,7 @@ Excel 加载项（VBA `.xlam`），实现「单元格内图片悬停放大预览
     - `modToast.ToastInit`：首次创建 toast 窗体会抢焦点，只在 `Not gPreviewHoldsFocus` 时才把前台还给 Excel；
     - 输入法仍要 `ImmSetConversionStatus(IME_CMODE_ALPHANUMERIC)`，并每 110ms 复检一次（用户按 `Ctrl+Space` 切回中文时要扳回），否则字母被 IME 组成候选串。
 12. **VBA 编译错误会以 VBE 模态窗口卡死自动化**：症状是 Excel 对 COM 调用返回 `0x800ADF09`、进程还在且 `Responding=True`、主窗口标题变成 `Microsoft Visual Basic for Applications - xxx [正在运行]`。排查手段：截屏看 VBE 高亮行。所以 `build.ps1` 加了两道静态检查（注释吞掉过程声明、`m*`/`g*` 变量未声明），改代码后先构建。
-13. **`frmToast` 由 `build.ps1` 生成**（一个深色无边框窗体 + `lblTitle`/`lblDetail` 两个标签）。**PowerShell 晚绑定拿不到控件 `Font` 对象**（`$lbl.Font` 为 null，赋值报 NullReferenceException），字体/颜色要在 `frmToast.code.txt` 的 `UserForm_Initialize` 里设。窗口尺寸按窗体自身 pt→px 比例换算，否则高分屏下文字被裁。
+13. **`frmToast` 由 `build.ps1` 生成**：白色通知卡 + 6 个 Label（`lblTile` 浅绿底块、`lblCheck` Segoe MDL2 勾、`lblTitle`、`lblDetail`、`lblTrack`、`lblFill` 倒计时线）。**PowerShell 晚绑定拿不到控件 `Font` 对象**（`$lbl.Font` 为 null，赋值报 NullReferenceException），字体/颜色要在 `frmToast.code.txt` 的 `UserForm_Initialize` 里设。注意 OLE_COLOR 是 **BGR**：`#E7F8EE` 要写 `&HEEF8E7`，写反会变成浅蓝。窗口尺寸按窗体自身 pt→px 比例换算，否则高分屏下文字被裁；宽度用 `Label.AutoSize` 量文案后自适应（215~320pt）。
 14. **测试 Excel 时别用 `taskkill` 杀带加载项的进程**：Excel 会把它记进 `Resiliency\DisabledItems`，之后 `Workbooks.Open` 报「不能取得类 Workbooks 的 Open 属性」，连构建自检都会失败。`build.ps1` 现在会在开头自动清掉指向本加载项的条目（只清自己的，不动别的）；测试脚本里若自行强杀过 Excel，也要照下面清理：
 
     ```powershell
@@ -35,6 +35,8 @@ Excel 加载项（VBA `.xlam`），实现「单元格内图片悬停放大预览
 15. **`S` 键只能靠真实按键验证**：`$xl.Run` 调用的是宏本身，绕过了按键链路。`tests/keysave.ps1` 用 `WScript.Shell.SendKeys` 发按键，并通过「工作簿是否变脏」确认 `s` 被吞掉、没有漏进单元格。**注意：该测试不能先 `AppActivate(Excel)`** —— 现在按键由预览窗体接收，抢焦点的动作会把按键送回 Excel 导致失败。
 16. **卸载必须从外部做**：绝不能让加载项在自身宏里把 `Application.AddIns(...).Installed` 置 `False`——Excel 会卸载正在执行的 VBA 工程并当场崩溃（`0x800706BE`），后续清理全部失效（历史上 `UninstallSelf` 就是这么坏的，已删除）。`dist/uninstall.ps1` 的做法是起一个隐藏 Excel、从 `AddIns` 集合里关掉它，再等进程退出后删文件（带重试）。
 17. **给用户的双击入口用 `.cmd` 而不是 `.ps1`**：`.ps1` 的双击行为取决于文件关联与执行策略，且窗口结束即关闭、看不到失败原因。`dist/install.cmd`、`dist/uninstall.cmd` 只是包一层 `powershell -NoProfile -ExecutionPolicy Bypass -File`，末尾 `pause` 并回显退出码。`.cmd` 必须**纯 ASCII + CRLF + 无 BOM**。
+18. **toast 去标题栏必须在第一次真正显示时做**：`frmToast.Show vbModeless` 返回后 MSForms 还会异步重画一次边框；在 `ToastInit` 里剥掉的样式会被画回来。所以 `StripFrameToPopup` 放到 `ToastShow` 首次执行时调用（`mFrameDone` 只做一次）。另外本机 `GetWindowLongPtr(GWL_STYLE)` 在 toast 上读回 0，读-改-写的 `RemoveCaption` 对它无效，只能硬写样式；但这个硬写会让 Windows 在 toast 隐藏时把激活权交给 Excel，后续按 `s` 漏进单元格 —— **必须在 `ToastShow` / `ToastFinish` 末尾调 `PreviewFocus()` 把焦点还给预览窗**（`keysave.ps1` 第 5、6 项能抓住这个回归）。
+19. **本机分层窗口上圆角画不出来**：`CreateRoundRectRgn` + `SetWindowRgn` 返回成功（`SetWindowRgn=1`），但画面始终是直角，每帧重设也无效。白卡靠 1px 浅灰描边立住，别为圆角继续加代码。淡入淡出用 `WS_EX_LAYERED` + `SetLayeredWindowAttributes` 是好的，独立 22ms 定时器驱动后按键测试仍全绿。
 
 ## 常用命令
 
@@ -73,12 +75,12 @@ CodeGraph 没有 VBA 语法，直接索引 `./src` 会得到 0 个符号（`.bas
 
 ## 代码入口
 
-- `./src/modMain.bas`：`StartAddIn` / `StopAddIn`、右键菜单、`DownloadOriginalImage`、诊断 `DebugState/DebugMenu`
+- `./src/modMain.bas`：`StartAddIn` / `StopAddIn`、右键菜单、`DownloadOriginalImage`、诊断 `DebugState/DebugMenu/DebugToast`（`DebugToast` 直接弹提示卡，不写文件，用于截图/联调）
 - `./src/modIndex.bas`：`IndexHas` / `IndexMedia`，richData → `xl/media` 的解析与解包（依赖系统 `tar.exe`）
 - `./src/modHover.bas`：`SetTimer` 轮询 + `RangeFromPoint` 命中判定 + 悬停延迟状态机
-- `./src/modPreview.bas`：窗体惰性创建、像素级定位（`SetWindowPos`）、去标题栏（`RemoveCaption`）、预览期间接管键盘焦点（`gPreviewHoldsFocus`）、记录"当前正在预览的图"（`PreviewMediaPath` / `PreviewSaveBaseName`）
+- `./src/modPreview.bas`：窗体惰性创建、像素级定位（`SetWindowPos`）、去标题栏（`RemoveCaption`）、预览期间接管键盘焦点（`gPreviewHoldsFocus`）、`PreviewFocus()` 把焦点从 toast 还回预览窗、记录"当前正在预览的图"（`PreviewMediaPath` / `PreviewSaveBaseName`）
 - `./src/modSave.bas`：`S` 键的业务逻辑（`SaveCurrentImageTo` / `SavePreviewImage`）、输入法切英文、默认保存目录（`SaveDir` 设置或系统「下载」目录）、重名自动加序号。按键本身由 `frmPreview.UserForm_KeyDown` 转入。
-- `./src/modToast.bas`：保存成功浮层（`frmToast`），由悬停定时器驱动 1.5 秒后收起；`WS_EX_TRANSPARENT` 鼠标穿透、不抢焦点
+- `./src/modToast.bas`：保存成功白卡（`frmToast`）。自适应宽度 → 淡入上浮 170ms → 停留 1400ms（底部进度线走完）→ 淡出上移 230ms；22ms 独立定时器驱动，悬停定时器兜底。`WS_EX_TRANSPARENT` 鼠标穿透，`WS_EX_LAYERED` 整窗 alpha；首次显示时剥边框，显示/收起后 `PreviewFocus()` 归还焦点
 - `./src/clsAppEvents.cls`：Application 级事件。**任何会改动预览可见性的改动都要过一遍这里**：`WindowActivate` 收掉失焦的预览、`WindowDeactivate` 在预览持焦点时跳过、`WindowResize`/`WorkbookActivate`/`WorkbookBeforeClose` 走 `HoverReset`
 - `./build/build.ps1`：静态检查 → 转码 → 导入模块 → 建 `frmPreview` / `frmToast` 与控件 → 注入 `ThisWorkbook` → 存 `.xlam` → 独立实例自检
 

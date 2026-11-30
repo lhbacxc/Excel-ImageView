@@ -56,6 +56,14 @@ Public Function PreviewSaveBaseName() As String
 End Function
 
 ' 预览窗在屏幕上的矩形（供 toast 定位）
+' 把键盘焦点还给预览窗。toast 显示/收起后调用：
+' toast 是无边框弹出窗，Windows 可能在它隐藏时把激活权交给 Excel，
+' 那样后续按 s 就漏进单元格了。
+Public Sub PreviewFocus()
+    On Error Resume Next
+    If mReady And mHwnd <> 0 Then SetForegroundWindow mHwnd
+End Sub
+
 Public Function PreviewRect(ByRef r As RECTAPI) As Boolean
     On Error Resume Next
     If mHwnd = 0 Then Exit Function
