@@ -1,0 +1,29 @@
+# ---- 构建 / 生成物 ----
+# dist/ExcelImageView.xlam 是交付物，故意纳入版本库（克隆下来即可直接安装）
+# 预览截图由 tests/demo_shot.ps1 生成
+dist/preview-demo.png
+# build.ps1 的 GBK 转码暂存目录
+build/.work/
+
+# ---- 代码索引生成物（见 build/codegraph.ps1）----
+.cgraph-src/
+.codegraph/
+
+# ---- 本地工具与编辑器数据 ----
+.workbuddy/
+.vscode/
+.idea/
+
+# ---- 日志 ----
+*.log
+logs/
+
+# ---- Excel / Office 临时文件 ----
+~$*.xlsx
+~$*.xlam
+~$*.xlsm
+
+# ---- 系统文件 ----
+Thumbs.db
+desktop.ini
+.DS_Store

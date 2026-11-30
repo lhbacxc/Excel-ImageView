@@ -1,0 +1,38 @@
+Option Explicit
+
+Private Sub UserForm_Initialize()
+    On Error Resume Next
+    ' 外观（边框、底色、尺寸）均在设计期设置；标题留空，避免 MSForms 绘制标题条
+    Me.BorderStyle = 0
+End Sub
+
+' 预览窗持有焦点时，按键直接进到这里 —— 不依赖 Excel 的 Application.OnKey
+' （实测某些 Excel 环境里 OnKey 完全不派发，连 F8/F9 都不触发）
+Private Sub UserForm_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As Integer)
+    On Error Resume Next
+    If KeyCode = vbKeyS Then
+        KeyCode = 0
+        SavePreviewImage
+    ElseIf KeyCode = vbKeyEscape Then
+        KeyCode = 0
+        PreviewHide
+    End If
+End Sub
+
+' 加载图片到控件；失败返回 False
+Public Function LoadPictureFrom(ByVal path As String) As Boolean
+    On Error Resume Next
+    Set Me.imgPreview.Picture = LoadPicture(path)
+    LoadPictureFrom = (Err.Number = 0)
+    Err.Clear
+End Function
+
+' 图片控件铺满窗体（外侧留 1pt 作边框）
+Public Sub FitImage()
+    On Error Resume Next
+    Dim w As Single, h As Single
+    w = Me.InsideWidth
+    h = Me.InsideHeight
+    If w < 4 Or h < 4 Then Exit Sub
+    Me.imgPreview.Move 1, 1, w - 2, h + 3
+End Sub

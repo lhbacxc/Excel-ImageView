@@ -1,0 +1,16 @@
+# 二进制：不要让 git 做换行转换或合并
+*.xlam binary
+*.xlsx binary
+*.xlsm binary
+*.png   binary
+*.jpg   binary
+
+# VBA 源码与构建脚本：仓库内存 LF，检出保持 LF，避免构建转码前的字节漂移
+*.bas  text eol=lf
+*.cls  text eol=lf
+*.txt  text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+
+# Windows 脚本带 UTF-8 BOM，用 CRLF 更符合本机习惯
+*.ps1  text eol=crlf

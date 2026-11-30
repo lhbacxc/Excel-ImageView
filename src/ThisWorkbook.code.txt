@@ -1,0 +1,9 @@
+Option Explicit
+
+Private Sub Workbook_Open()
+    StartAddIn
+End Sub
+
+Private Sub Workbook_BeforeClose(Cancel As Boolean)
+    StopAddIn
+End Sub

@@ -1,0 +1,31 @@
+Option Explicit
+
+Private Sub UserForm_Initialize()
+    On Error Resume Next
+    ' 外观（无边框、深色底、位置尺寸）在设计期由 build.ps1 设置；
+    ' 字体在这里设（PowerShell 晚绑定拿不到控件 Font 对象）
+    Me.BorderStyle = 0
+    With Me.lblTitle
+        .Font.Name = "Microsoft YaHei UI"
+        .Font.Size = 10
+        .Font.Bold = True
+        .ForeColor = &HFFFFFF
+        .BackColor = &H202020
+        .Caption = ""
+    End With
+    With Me.lblDetail
+        .Font.Name = "Microsoft YaHei UI"
+        .Font.Size = 8.5
+        .Font.Bold = False
+        .ForeColor = &HC8C8C8
+        .BackColor = &H202020
+        .Caption = ""
+    End With
+End Sub
+
+' 两行文案：主标题（已保存到 xxx）+ 明细（文件名）
+Public Sub ApplyText(ByVal title As String, ByVal detail As String)
+    On Error Resume Next
+    Me.lblTitle.Caption = title
+    Me.lblDetail.Caption = detail
+End Sub

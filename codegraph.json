@@ -1,0 +1,13 @@
+{
+  "extensions": {
+    ".bas": "vbnet",
+    ".cls": "vbnet",
+    ".txt": "vbnet"
+  },
+  "exclude": [
+    "src/",
+    "build/",
+    "dist/",
+    "tests/"
+  ]
+}
