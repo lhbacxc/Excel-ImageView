@@ -11,35 +11,34 @@
 
 ## 安装
 
-### 方式一：脚本安装（推荐）
+### 方式一：双击安装（最省事）
+
+双击 `dist\install.cmd`，等窗口里打出 `[OK] Installed.` 后按任意键关闭，再重启 Excel。
+
+它会依次：复制文件 → 加入受信任位置 → 通过 Excel 接口登记为"已安装" → 清理禁用记录。
+全程不需要管理员权限。
+
+### 方式二：命令行安装
 
 ```
-dist\install.ps1        # 右键"使用 PowerShell 运行"，或：
-                        # powershell -ExecutionPolicy Bypass -File .\install.ps1
+powershell -ExecutionPolicy Bypass -File .\dist\install.ps1
 ```
 
-脚本会：
+> **为什么不直接双击 `.ps1`**：Windows 对 `.ps1` 的默认动作通常是"用记事本打开"，能不能执行取决于文件关联和执行策略；即使执行，窗口也会在结束时立刻关闭，失败信息一闪而过。`.cmd` 是双击一定能运行、且会停住让你看结果的入口。
 
-- 把 `ExcelImageView.xlam` 复制到 `%APPDATA%\Microsoft\AddIns\`
-- 把该目录加入 Excel **受信任位置**（否则宏会被禁用，加载项不生效）
-- 通过 Excel 自身接口把加载项登记为"已安装"
-- 清理可能存在的"禁用项"记录
-
-安装完**重启 Excel** 生效。
-
-### 方式二：手动安装
+### 方式三：手动安装
 
 1. 把 `dist\ExcelImageView.xlam` 放到 `%APPDATA%\Microsoft\AddIns\`
 2. Excel → 文件 → 选项 → 加载项 → 管理「Excel 加载项」→ 转到 → 浏览 → 选中该文件 → 确定
 3. 若提示"宏已被禁用"：文件 → 选项 → 信任中心 → 信任中心设置 → 受信任位置 → 添加新位置 → 选择 `%APPDATA%\Microsoft\AddIns`
 
+安装完**重启 Excel** 生效。
+
 ### 卸载
 
-```
-dist\uninstall.ps1
-```
+双击 `dist\uninstall.cmd`（或 `powershell -ExecutionPolicy Bypass -File .\dist\uninstall.ps1`）。
 
-会注销加载项、删除文件、清除受信任位置与禁用记录。
+会取消注册、移除启动项、清除禁用记录与受信任位置、删除文件；文件被占用时会重试并提示先关 Excel。
 
 ---
 
@@ -140,6 +139,9 @@ src/                VBA 源码（UTF-8 保存；构建时转 GBK/CRLF 后导入�
   frmPreview.code.txt / frmToast.code.txt / ThisWorkbook.code.txt  注入窗体与 ThisWorkbook 的代码
 build/build.ps1     构建：静态检查 → 转码 → 导入 → 建窗体 → 存为 .xlam → 自检
 dist/               产物与安装/卸载脚本
+  ExcelImageView.xlam   构建产物（入库，克隆即可安装）
+  install.cmd / uninstall.cmd   双击入口（内部调同名 .ps1，并停住显示结果）
+  install.ps1 / uninstall.ps1   实际逻辑
 tests/              自动化测试（需要本机 Excel）
   smoke.ps1         悬停/消失/菜单/导出/开关/退出
   keysave.ps1       S 键保存 + toast（真实按键，覆盖中英输入法）

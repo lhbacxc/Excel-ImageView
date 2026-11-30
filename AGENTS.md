@@ -33,6 +33,8 @@ Excel 加载项（VBA `.xlam`），实现「单元格内图片悬停放大预览
     if (Test-Path $di) { (Get-Item $di).Property | ForEach-Object { Remove-ItemProperty -Path $di -Name $_ -Force } }
     ```
 15. **`S` 键只能靠真实按键验证**：`$xl.Run` 调用的是宏本身，绕过了按键链路。`tests/keysave.ps1` 用 `WScript.Shell.SendKeys` 发按键，并通过「工作簿是否变脏」确认 `s` 被吞掉、没有漏进单元格。**注意：该测试不能先 `AppActivate(Excel)`** —— 现在按键由预览窗体接收，抢焦点的动作会把按键送回 Excel 导致失败。
+16. **卸载必须从外部做**：绝不能让加载项在自身宏里把 `Application.AddIns(...).Installed` 置 `False`——Excel 会卸载正在执行的 VBA 工程并当场崩溃（`0x800706BE`），后续清理全部失效（历史上 `UninstallSelf` 就是这么坏的，已删除）。`dist/uninstall.ps1` 的做法是起一个隐藏 Excel、从 `AddIns` 集合里关掉它，再等进程退出后删文件（带重试）。
+17. **给用户的双击入口用 `.cmd` 而不是 `.ps1`**：`.ps1` 的双击行为取决于文件关联与执行策略，且窗口结束即关闭、看不到失败原因。`dist/install.cmd`、`dist/uninstall.cmd` 只是包一层 `powershell -NoProfile -ExecutionPolicy Bypass -File`，末尾 `pause` 并回显退出码。`.cmd` 必须**纯 ASCII + CRLF + 无 BOM**。
 
 ## 常用命令
 
@@ -46,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File .\tests\smoke.ps1
 # S 键保存 + toast（真实按键，覆盖中/英输入法切换）
 powershell -ExecutionPolicy Bypass -File .\tests\keysave.ps1
 
-# 安装 / 卸载到当前用户
+# 安装 / 卸载到当前用户（.cmd 是给用户双击的入口，内部调同名 .ps1）
 powershell -ExecutionPolicy Bypass -File .\dist\install.ps1
 powershell -ExecutionPolicy Bypass -File .\dist\uninstall.ps1
 

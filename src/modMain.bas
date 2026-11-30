@@ -243,22 +243,8 @@ failed:
     InstallSelf = "ERR " & n & " " & d
 End Function
 
-' 取消注册
-Public Function UninstallSelf() As String
-    Dim ai As Object
-    On Error GoTo failed
-    For Each ai In Application.AddIns
-        If LCase$(ai.FullName) = LCase$(ThisWorkbook.FullName) Then
-            ai.Installed = False
-            UninstallSelf = "uninstalled=" & ai.Name
-            Exit Function
-        End If
-    Next ai
-    UninstallSelf = "not-found"
-    Exit Function
-failed:
-    UninstallSelf = "ERR " & Err.Number & " " & Err.Description
-End Function
+' 取消注册不在加载项内部实现：宏运行期间把自己 Installed=False，
+' Excel 会卸载正在执行的工程并直接崩掉（0x800706BE）。卸载由 dist/uninstall.ps1 从外部完成。
 
 ' 诊断信息（构建自检用）
 Public Function DebugState() As String
